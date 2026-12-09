@@ -201,6 +201,12 @@ function cfturnstile_settings_list($all = false) {
             'cfturnstile_elementor_global_pages',
             'cfturnstile_elementor_global_scope',
         ),
+        'breakdance/plugin.php' => array(
+            'cfturnstile_breakdance',
+            'cfturnstile_breakdance_login',
+            'cfturnstile_breakdance_register',
+            'cfturnstile_breakdance_reset',
+        ),
         'mailpoet/mailpoet.php' => array(
             'cfturnstile_mailpoet',
         ),
@@ -218,6 +224,10 @@ function cfturnstile_settings_list($all = false) {
             'cfturnstile_um_login',
             'cfturnstile_um_register',
             'cfturnstile_um_password',
+        ),
+        'tutor/tutor.php' => array(
+            'cfturnstile_tutor_login',
+            'cfturnstile_tutor_register',
         ),
         'memberpress/memberpress.php' => array(
             'cfturnstile_mepr_login',
