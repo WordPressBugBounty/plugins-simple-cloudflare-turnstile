@@ -495,28 +495,13 @@ if(get_option('cfturnstile_woo_checkout')) {
 				}
 			}
 
-			// Additional skip: WooPayments Express or Stripe Express (Apple Pay / Google Pay / Link) on block checkout.
+			// Express payments (Apple Pay / Google Pay / Link) are only skipped through this filter, off by default.
+			// The express_payment_type / payment_request_type keys in payment_data are sent by the client, so any
+			// request can claim them: a filter that returns true should confirm the wallet payment on the server.
 			if ( ! $skip ) {
-				$payment_method = $request->get_param( 'payment_method' );
-				$payment_data   = $request->get_param( 'payment_data' );
-				$express_detected = false;
-				if ( is_array( $payment_data ) ) {
-					foreach ( $payment_data as $pd_item ) {
-						if ( is_array( $pd_item ) && isset( $pd_item['key'] ) ) {
-							$key   = $pd_item['key'];
-							$value = isset( $pd_item['value'] ) ? $pd_item['value'] : '';
-							if ( in_array( $key, array( 'express_payment_type', 'payment_request_type' ), true )
-								&& ! empty( $value ) ) {
-								$express_detected = true;
-								break;
-							}
-						}
-					}
-					// Allow customization via filter, defaults to skip when WooPayments or Stripe express is detected.
-					$skip_on_express = apply_filters( 'cfturnstile_skip_on_express_pay', ( ($payment_method === 'woocommerce_payments' || $payment_method === 'stripe') && $express_detected ), $payment_method, $payment_data, $request );
-					if ( $skip_on_express ) {
-						$skip = 1;
-					}
+				$payment_data = $request->get_param( 'payment_data' );
+				if ( is_array( $payment_data ) && apply_filters( 'cfturnstile_skip_on_express_pay', false, $request->get_param( 'payment_method' ), $payment_data, $request ) ) {
+					$skip = 1;
 				}
 			}
 
@@ -558,6 +543,24 @@ if(get_option('cfturnstile_woo_checkout')) {
 				}
 			}
 		}
+	}
+
+	// Express payments (Apple Pay / Google Pay / Link) place their order with their own Store API request,
+	// so add the Turnstile token to it wherever wp.apiFetch is loaded (product, cart and checkout pages).
+	add_action( 'wp_footer', 'cfturnstile_woo_express_script', 19 );
+	function cfturnstile_woo_express_script() {
+		if ( ! wp_script_is( 'wp-api-fetch', 'enqueued' ) || cfturnstile_whitelisted()
+			|| ( get_option( 'cfturnstile_guest_only' ) && is_user_logged_in() )
+			|| ( get_option( 'cfturnstile_failover' ) && cfturnstile_is_cloudflare_down() ) ) {
+			return;
+		}
+		wp_enqueue_script( 'cfturnstile-woo-express', plugins_url( 'simple-cloudflare-turnstile/js/integrations/woocommerce-express.js' ), array( 'wp-api-fetch' ), '1.0', true );
+		wp_add_inline_script( 'cfturnstile-woo-express', 'window.cfturnstileExpressVars=' . wp_json_encode( array(
+			'sitekey'  => sanitize_text_field( get_option( 'cfturnstile_key' ) ),
+			'language' => sanitize_text_field( get_option( 'cfturnstile_language' ) ),
+			'theme'    => sanitize_text_field( get_option( 'cfturnstile_theme' ) ),
+			'api'      => 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+		) ) . ';', 'before' );
 	}
 
 	// Clear checkout verification transients after all validation hooks have run
